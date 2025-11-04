@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Community Chat</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@1.35.0/dist/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.5.1/dist/socket.io.min.js"></script>
+</head>
+<body>
+  <h1>Community Chat</h1>
+  <div id="messages"></div>
+  <input type="text" id="messageInput" placeholder="Schreib eine Nachricht...">
+  <button onclick="sendMessage()">Senden</button>
+
+  <script>
+    // Verbindung zu Supabase herstellen
+    const supabaseUrl = 'https://<dein-supabase-url>';
+    const supabaseKey = '<dein-anon-key>';
+    const supabase = supabase.createClient(supabaseUrl, supabaseKey);
+
+    // Socket.IO für Realtime Chat
+    const socket = io('https://<dein-server-url>'); // Falls du Socket.IO selbst hostest
+
+    // Nachrichten empfangen und anzeigen
+    function fetchMessages() {
+      supabase
+        .from('messages')
+        .select('*')
+        .order('created_at', { ascending: true })
+        .then(response => {
+          const messagesDiv = document.getElementById('messages');
+          messagesDiv.innerHTML = '';
+          response.data.forEach(msg => {
+            const message = document.createElement('p');
+            message.innerText = msg.content;
+            messagesDiv.appendChild(message);
+          });
+        });
+    }
+
+    // Nachricht senden
+    function sendMessage() {
+      const messageInput = document.getElementById('messageInput');
+      const messageContent = messageInput.value;
+
+      if (messageContent) {
+        supabase
+          .from('messages')
+          .insert([{ content: messageContent }])
+          .then(() => {
+            messageInput.value = ''; // Eingabefeld zurücksetzen
+            socket.emit('new_message', messageContent); // Nachricht an andere Clients senden
+          });
+      }
+    }
+
+    // Nachrichten in Echtzeit empfangen
+    socket.on('new_message', function(msg) {
+      const messagesDiv = document.getElementById('messages');
+      const message = document.createElement('p');
+      message.innerText = msg;
+      messagesDiv.appendChild(message);
+    });
+
+    // Initiales Laden der Nachrichten
+    fetchMessages();
+  </script>
+</body>
+</html>
